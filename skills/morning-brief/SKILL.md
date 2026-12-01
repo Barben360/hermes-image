@@ -49,6 +49,9 @@ already computed.
 - Default order: date, dress, calendar, car, mail, alerts, GitHub, Bugsink, house, tech
   radar, errors; `writer.order` comes first.
 - Links: always the full URL (`https://github.com/<owner>/<repo>/issues/<n>`), never `#42`.
+- GitHub: an item with `reminder: yes` is an open issue you have not replied to yet (its
+  `waiting_since` date): list it first in the `🐙` line, say how long it has been waiting, and
+  repeat it every morning until you reply or close it.
 - Dress: from the slots' feels-like temperature, gusts and rain probability; rain in a slot
   counts at 50 % or more. Say what to wear and when to take an umbrella, not the forecast.
 - Calendar: times and titles, all-day events first, `Demain :` for tomorrow; holidays as

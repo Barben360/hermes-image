@@ -20,11 +20,12 @@ type GitHubConfig struct {
 	ExcludeRepos     []string `yaml:"exclude_repos"`
 	Renovate         bool     `yaml:"renovate"`
 	APIURL           string   `yaml:"api_url"`
+	UnansweredDays   int      `yaml:"unanswered_days"`
 }
 
 func githubDefault() *GitHubConfig {
 	return &GitHubConfig{Enabled: true, Owner: "Barben360", Hours: 24, IncludeOwnLabels: []string{"hermes"},
-		ExcludeRepos: []string{}, Renovate: true, APIURL: "https://api.github.com"}
+		ExcludeRepos: []string{}, Renovate: true, APIURL: "https://api.github.com", UnansweredDays: 30}
 }
 
 func (c *GitHubConfig) IsEnabled() bool { return c.Enabled }
@@ -39,13 +40,16 @@ func (c *GitHubConfig) Validate() error {
 	if strings.TrimSpace(c.APIURL) == "" {
 		return fmt.Errorf("set github.api_url (morning-brief config set github.api_url https://api.github.com)")
 	}
+	if c.UnansweredDays < 0 {
+		return fmt.Errorf("github.unanswered_days must not be negative")
+	}
 	return nil
 }
 
 func init() {
 	brief.Register(brief.Section{
 		Name:        "github",
-		Description: "New issues on the owner's repositories, open PRs from Hermes and Renovate",
+		Description: "New issues on the owner's repositories, unanswered issues awaiting a reply, open PRs from Hermes and Renovate",
 		ThirdParty:  true,
 		Credentials: []string{"github_issues_token"},
 		Default:     func() brief.SectionConfig { return githubDefault() },
@@ -102,6 +106,7 @@ func collectGitHub(ctx context.Context, env *brief.Env, sc brief.SectionConfig) 
 		return fail(err)
 	}
 	incomplete = incomplete || inc
+	seenIssue := map[string]int{}
 	for _, i := range issues {
 		created, perr := time.Parse(time.RFC3339, i.CreatedAt)
 		if perr != nil {
@@ -122,6 +127,7 @@ func collectGitHub(ctx context.Context, env *brief.Env, sc brief.SectionConfig) 
 			}
 		}
 		res.Items = append(res.Items, item("issue", i))
+		seenIssue[i.HTMLURL] = len(res.Items) - 1
 	}
 
 	prQueries := []string{fmt.Sprintf("is:pr is:open user:%s label:hermes", cfg.Owner)}
@@ -141,6 +147,41 @@ func collectGitHub(ctx context.Context, env *brief.Env, sc brief.SectionConfig) 
 			}
 			seen[p.HTMLURL] = true
 			res.Items = append(res.Items, item("pr", p))
+		}
+	}
+
+	// Unanswered issues: open, created by someone else, and the owner has not
+	// commented on them. Listed every run until the owner replies or closes them.
+	// Queried after the PRs so the replay's response ordering stays stable.
+	if cfg.UnansweredDays > 0 {
+		ucutoff := env.Now.Add(-time.Duration(cfg.UnansweredDays) * 24 * time.Hour).UTC()
+		uq := fmt.Sprintf("is:issue is:open user:%s -author:%s -commenter:%s created:>=%s",
+			cfg.Owner, cfg.Owner, cfg.Owner, ucutoff.Format(time.RFC3339))
+		uissues, uinc, uerr := c.Search(ctx, uq)
+		if uerr != nil {
+			return fail(uerr)
+		}
+		incomplete = incomplete || uinc
+		for _, i := range uissues {
+			created, perr := time.Parse(time.RFC3339, i.CreatedAt)
+			if perr != nil {
+				return fail(fmt.Errorf("github: unreadable created_at on an issue"))
+			}
+			if created.Before(ucutoff) || excluded(i.Repo()) || strings.EqualFold(i.User.Login, cfg.Owner) {
+				continue
+			}
+			reminder := []brief.Fact{
+				{Key: "reminder", Value: "yes"},
+				{Key: "waiting_since", Value: created.Format("2006-01-02")},
+			}
+			if idx, ok := seenIssue[i.HTMLURL]; ok {
+				res.Items[idx].Facts = append(res.Items[idx].Facts, reminder...)
+				continue
+			}
+			it := item("issue", i)
+			it.Facts = append(it.Facts, reminder...)
+			res.Items = append(res.Items, it)
+			seenIssue[i.HTMLURL] = len(res.Items) - 1
 		}
 	}
 

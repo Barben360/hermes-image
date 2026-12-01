@@ -1,0 +1,9 @@
+{
+  "body": "{\"incomplete_results\":false,\"items\":[],\"total_count\":0}\n",
+  "header": {
+    "Content-Type": "application/json"
+  },
+  "method": "GET",
+  "path": "/search/issues",
+  "status": 200
+}

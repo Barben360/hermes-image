@@ -12,14 +12,15 @@ import (
 )
 
 type ghFake struct {
-	mu      sync.Mutex
-	queries []string
-	auth    string
-	issues  []map[string]any
-	prs     map[string][]map[string]any // query substring -> items
-	link    string
-	rawSrch string // when set, the search answer verbatim
-	rawRepo string // when set, the /user/repos answer verbatim
+	mu         sync.Mutex
+	queries    []string
+	auth       string
+	issues     []map[string]any
+	unanswered []map[string]any
+	prs        map[string][]map[string]any // query substring -> items
+	link       string
+	rawSrch    string // when set, the search answer verbatim
+	rawRepo    string // when set, the /user/repos answer verbatim
 }
 
 func ghItem(repo string, n int, title, author, created string, labels ...string) map[string]any {
@@ -54,7 +55,11 @@ func (f *ghFake) server(t *testing.T) *httptest.Server {
 			}
 			items := []map[string]any{}
 			if strings.Contains(q, "is:issue") {
-				items = append(items, f.issues...)
+				if strings.Contains(q, "commenter:") {
+					items = append(items, f.unanswered...)
+				} else {
+					items = append(items, f.issues...)
+				}
 			} else {
 				for sub, it := range f.prs {
 					if strings.Contains(q, sub) {
@@ -258,5 +263,51 @@ func TestGitHubExcludeBareRepoName(t *testing.T) {
 	got := itemsText(ghRun(t, f, func(c *GitHubConfig) { c.ExcludeRepos = []string{"noisy"} }))
 	if strings.Contains(got, "hidden") || !strings.Contains(got, "shown") {
 		t.Fatalf("got %s", got)
+	}
+}
+
+func TestGitHubUnansweredIssuesRemind(t *testing.T) {
+	f := &ghFake{
+		issues: []map[string]any{
+			ghItem("Barben360/alpha", 1, "fresh awaiting", "someone", "2026-11-25T05:00:00Z"),
+		},
+		unanswered: []map[string]any{
+			ghItem("Barben360/alpha", 1, "fresh awaiting", "someone", "2026-11-25T05:00:00Z"), // also new: deduped
+			ghItem("Barben360/alpha", 2, "old awaiting", "someone", "2026-11-20T05:00:00Z"),
+			ghItem("Barben360/alpha", 3, "mine", "Barben360", "2026-11-20T05:00:00Z"),
+		},
+	}
+	r := ghRun(t, f, nil)
+	got := itemsText(r)
+	if !strings.Contains(got, "fresh awaiting") || !strings.Contains(got, "old awaiting") {
+		t.Fatalf("missing awaiting issues: %s", got)
+	}
+	if strings.Contains(got, "mine") {
+		t.Fatalf("owner issue listed as unanswered: %s", got)
+	}
+	if strings.Count(got, "fresh awaiting") != 1 {
+		t.Fatalf("dedup failed: %s", got)
+	}
+	if !strings.Contains(got, "reminder=yes") || !strings.Contains(got, "waiting_since=2026-11-20") {
+		t.Fatalf("reminder facts missing: %s", got)
+	}
+	joined := strings.Join(f.queries, "|")
+	for _, w := range []string{"is:open", "-author:Barben360", "-commenter:Barben360"} {
+		if !strings.Contains(joined, w) {
+			t.Fatalf("unanswered query missing %q in %q", w, joined)
+		}
+	}
+}
+
+func TestGitHubUnansweredDisabled(t *testing.T) {
+	f := &ghFake{unanswered: []map[string]any{
+		ghItem("Barben360/alpha", 2, "old awaiting", "someone", "2026-11-20T05:00:00Z"),
+	}}
+	r := ghRun(t, f, func(c *GitHubConfig) { c.UnansweredDays = 0 })
+	if strings.Contains(itemsText(r), "old awaiting") {
+		t.Fatalf("unanswered listed while disabled: %s", itemsText(r))
+	}
+	if strings.Contains(strings.Join(f.queries, "|"), "commenter:") {
+		t.Fatalf("unanswered queried while disabled: %q", f.queries)
 	}
 }

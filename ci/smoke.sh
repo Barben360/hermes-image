@@ -109,8 +109,8 @@ MB_SRC=/opt/hermes/skills/homelab/morning-brief
 MB_DST=/opt/data/scripts/morning-brief
 MB_SECRETS="ha_token grafana_token pcb_token github_issues_token github_token_expires deepseek_key bugsink_token"
 check "morning-brief installed" x morning-brief sections
-check "morning-brief lists exactly its 16 sections" \
-    x sh -c 'test "$(morning-brief sections | grep -c "^ *- name: ")" = 16'
+check "morning-brief lists exactly its 17 sections" \
+    x sh -c 'test "$(morning-brief sections | grep -c "^ *- name: ")" = 17'
 # Entity ids are site data (empty by default, check names the ones to set per
 # section): write dummies the way the skill documents, through `config set`
 # with several key=value arguments (a section is valid only once all its ids
@@ -202,16 +202,16 @@ docker cp "$WORK/mb-planted.out" "$NAME:/tmp/mb-planted.out" >/dev/null 2>&1 || 
 check "Hermes's cron scanner blocks a planted phrase (the oracle bites)" \
     scan /tmp/mb-planted.out --expect-block
 
-# The full synthetic run, replayed by the image's own binary: 16 sections and
+# The full synthetic run, replayed by the image's own binary: 17 sections and
 # a summary line, and Hermes's scanner lets it through (one mail subject in it
 # is an injection phrase the sanitizer must have neutralised).
 REPLAY=/usr/local/share/morning-brief/replay/full
 mb_replay() { # mb_replay <output file>
     docker exec -u hermes -w "$REPLAY" "$NAME" morning-brief run --replay . --config config.yaml \
         --secrets-dir secrets --now 2026-11-25T07:15:00+01:00 > "$1" &&
-        test "$(grep -c '^## [a-z_]* \[' "$1")" = 16 && grep -q '^## summary: ' "$1"
+        test "$(grep -c '^## [a-z_]* \[' "$1")" = 17 && grep -q '^## summary: ' "$1"
 }
-check "morning-brief replays the full fixture: exit 0, 16 section headers, a summary" mb_replay "$WORK/replay.out"
+check "morning-brief replays the full fixture: exit 0, 17 section headers, a summary" mb_replay "$WORK/replay.out"
 docker cp "$WORK/replay.out" "$NAME:/tmp/replay.out" >/dev/null 2>&1 || true
 check "Hermes's cron scanner passes job prompt + skill + the full replay's output" scan /tmp/replay.out
 

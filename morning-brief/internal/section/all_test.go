@@ -154,6 +154,18 @@ var failRows = map[string]failRow{
 		},
 		extra: []failMode{vaultMissing},
 	},
+	"tasks": {
+		cfg: func(*failRig) brief.SectionConfig { c := tasksDefault(); c.Enabled = true; return c },
+		na: map[failMode]string{
+			credMissing: "no credential: it reads a file in the vault",
+			http500:     "no HTTP: the vault is a local directory (its failure is `vault directory missing`)",
+			notJSON:     "a markdown file: any text parses, lines that are not tasks are skipped",
+			emptyObj:    "a markdown file: any text parses, lines that are not tasks are skipped",
+			htmlBody:    "a markdown file: any text parses, lines that are not tasks are skipped",
+			hang:        "a local read; a hung mount is not reproducible in a test",
+		},
+		extra: []failMode{vaultMissing},
+	},
 }
 
 // healthyStates is a valid Home Assistant answer for the secondary modes: zones (fake coordinates), no update.
@@ -334,8 +346,8 @@ func (r *failRig) env() *brief.Env {
 // report (an empty "nothing to say" would hide the failure from the owner).
 func TestEverySectionFailsLoudly(t *testing.T) {
 	secs := brief.Sections()
-	if len(secs) != 16 {
-		t.Errorf("%d sections registered, want the 16 of the plan", len(secs))
+	if len(secs) != 17 {
+		t.Errorf("%d sections registered, want the 17 of the plan", len(secs))
 	}
 	names := map[string]bool{}
 	for _, s := range secs {

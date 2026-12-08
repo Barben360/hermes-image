@@ -281,7 +281,7 @@ func TestEffectiveShowsMergedConfig(t *testing.T) {
 }
 
 // specOrder is the spec's section order, the default writer.order.
-var specOrder = []string{"weather", "calendar", "car", "robot", "sensors", "energy", "home", "alerts", "expiries",
+var specOrder = []string{"weather", "calendar", "tasks", "car", "robot", "sensors", "energy", "home", "alerts", "expiries",
 	"mail", "github", "deepseek", "bugsink", "pet_feeder", "presence", "tech_radar"}
 
 func TestDefaultWriterOrderIsSpecOrder(t *testing.T) {

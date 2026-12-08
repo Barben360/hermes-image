@@ -3,7 +3,7 @@
 writer:
   language: fr
   # the spec's order; sections not listed print after these, alphabetically
-  order: [weather, calendar, car, robot, sensors, energy, home, alerts, expiries, mail, github, deepseek, bugsink, pet_feeder, presence, tech_radar]
+  order: [weather, calendar, tasks, car, robot, sensors, energy, home, alerts, expiries, mail, github, deepseek, bugsink, pet_feeder, presence, tech_radar]
   notes: ""
 sources:
   ha_url: ha.bbarrois.tech

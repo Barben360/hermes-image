@@ -66,16 +66,16 @@ func checkFullBrief(t *testing.T, text string) {
 	for _, h := range headers {
 		seen[h[1]]++
 	}
-	if len(headers) != 16 || len(realSections) != 16 {
-		t.Errorf("%d section headers, %d sections registered: want 16", len(headers), len(realSections))
+	if len(headers) != 17 || len(realSections) != 17 {
+		t.Errorf("%d section headers, %d sections registered: want 17", len(headers), len(realSections))
 	}
 	for _, s := range realSections {
 		if seen[s.Name] != 1 {
 			t.Errorf("section %s has %d headers", s.Name, seen[s.Name])
 		}
 	}
-	if !regexp.MustCompile(`(?m)^## summary: 16 sections · \d+ report · \d+ ok · 0 error$`).MatchString(text) {
-		t.Errorf("no summary line with 16 sections and no error")
+	if !regexp.MustCompile(`(?m)^## summary: 17 sections · \d+ report · \d+ ok · 0 error$`).MatchString(text) {
+		t.Errorf("no summary line with 17 sections and no error")
 	}
 	for _, re := range brief.ScannerPatterns {
 		if m := re.FindString(text); m != "" {

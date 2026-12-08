@@ -48,3 +48,5 @@ pet_feeder:
   feed_success: event.feeder_feed_success
 presence:
   person: person.alex
+tasks:
+  enabled: true

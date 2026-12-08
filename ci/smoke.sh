@@ -88,7 +88,7 @@ check "signing key owned by hermes, mode 600" \
     x sh -c "test \"\$(stat -c '%U %a' /opt/data/home/.ssh/hermes_signing)\" = 'hermes 600'"
 check "commits are SSH-signed and verify" \
     x sh -c 'd=$(mktemp -d) && cd "$d" && git init -q && git commit -q --allow-empty -m t && git verify-commit HEAD 2>&1 | grep -q "Good \"git\" signature for hermes@bbarrois.tech"'
-for skill in homelab-pr self-merge-image workspace-journal tech-radar morning-brief; do
+for skill in homelab-pr self-merge-image workspace-journal tech-radar morning-brief todo; do
     check "skill $skill synced into Hermes's skills" \
         x sh -c "find /opt/data/skills -path '*/$skill/SKILL.md' | grep -q ."
 done

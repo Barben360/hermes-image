@@ -139,7 +139,7 @@ func collectTasks(_ context.Context, env *brief.Env, sc brief.SectionConfig) bri
 			res.Items = append(res.Items, taskItem(g, t))
 		}
 	}
-	if len(res.Items) == 0 {
+	if len(res.Items) == 0 && undated == 0 {
 		res.Status = brief.StatusOK
 	} else {
 		res.Status = brief.StatusReport

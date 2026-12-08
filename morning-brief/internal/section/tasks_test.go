@@ -146,11 +146,22 @@ func TestTasksHorizon(t *testing.T) {
 }
 
 func TestTasksNothingDue(t *testing.T) {
+	// open undated tasks only: report (the writer gives their count), no items
 	r := runTasks(t, tasksEnv(t, "- [ ] a\n- [ ] b\n- [ ] c\n- [x] d 📅 2026-11-20\n```tasks\n- [ ] in a query 📅 2026-11-20\n```\n"), tasksOn())
-	if r.Status != brief.StatusOK || len(r.Items) != 0 {
+	if r.Status != brief.StatusReport || len(r.Items) != 0 {
 		t.Fatalf("status %s items %+v", r.Status, r.Items)
 	}
 	if c := counts(t, r); c != "overdue=0 today=0 in_progress=0 upcoming=0 undated=3" {
+		t.Fatalf("counts %s", c)
+	}
+}
+
+func TestTasksNothingOpen(t *testing.T) {
+	r := runTasks(t, tasksEnv(t, "- [x] d 📅 2026-11-20\n- [-] e\n- [ ] later 🛫 2026-12-01\n"), tasksOn())
+	if r.Status != brief.StatusOK || len(r.Items) != 0 {
+		t.Fatalf("status %s items %+v", r.Status, r.Items)
+	}
+	if c := counts(t, r); c != "overdue=0 today=0 in_progress=0 upcoming=0 undated=0" {
 		t.Fatalf("counts %s", c)
 	}
 }
@@ -180,7 +191,7 @@ func TestTasksFileIsADirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := runTasks(t, b11Env(t, nil, brief.Sources{VaultDir: vault}), tasksOn())
-	if r.Status != brief.StatusError || strings.Contains(r.Err, vault) {
+	if r.Status != brief.StatusError || !strings.Contains(r.Err, "not a regular file") || strings.Contains(r.Err, vault) {
 		t.Fatalf("status %s err %q", r.Status, r.Err)
 	}
 }

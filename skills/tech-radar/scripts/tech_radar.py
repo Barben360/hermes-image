@@ -422,6 +422,17 @@ def note_path(day: date) -> str:
     return f"{DAILIES_DIR}/{day:%Y}/{day:%m}/{day.isoformat()}"
 
 
+def strip_frontmatter(text: str) -> str:
+    """Drop the YAML frontmatter Obsidian shows as properties, keep the rendered body."""
+    if not text.startswith("---"):
+        return text
+    end = text.find("\n---", 3)
+    if end == -1:
+        return text
+    nl = text.find("\n", end + 1)
+    return text[nl + 1:] if nl != -1 else ""
+
+
 def render_note(day: date, at: str, items: list[tuple[Article, Summary]]) -> str:
     out = ["---", f"date: {day.isoformat()}", "type: tech-radar", "---", f"# 📡 Tech Radar — {day.isoformat()}", ""]
     for article, s in items:
@@ -540,9 +551,11 @@ def main() -> int:
         return 0
     try:
         llm = DeepSeekLlm(key, env("TECH_RADAR_BASE_URL", DEFAULT_BASE_URL), env("TECH_RADAR_MODEL", DEFAULT_MODEL))
+        now = datetime.now(ZoneInfo(PARIS))
+        vault = Path(env("TECH_RADAR_VAULT", DEFAULT_VAULT))
         line = run(
-            datetime.now(ZoneInfo(PARIS)),
-            Path(env("TECH_RADAR_VAULT", DEFAULT_VAULT)),
+            now,
+            vault,
             Path(env("TECH_RADAR_STATE", DEFAULT_STATE)),
             Path(env("TECH_RADAR_FEEDS", DEFAULT_FEEDS)),
             llm, http_get, http_page,
@@ -553,6 +566,17 @@ def main() -> int:
         print(_fail(f"unexpected: {type(e).__name__}"), flush=True)
         raise SystemExit(1) from None
     print(line.replace(key, "***"))
+    if line.startswith("✅"):
+        # The status line, then the digest as Obsidian renders it (frontmatter hidden),
+        # so the Matrix room holds the content, not only a pointer to the vault.
+        try:
+            note = (vault / f"{note_path(now.date())}.md").read_text(encoding="utf-8")
+        except OSError:
+            note = ""
+        body = strip_frontmatter(note).strip()
+        if body:
+            print()
+            print(body.replace(key, "***"))
     return 0
 
 

@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from helpers import art, read_fixture_text
 import tech_radar
-from tech_radar import Article, LlmError, Summary, extract_text, fetch_body, main, render_note, run
+from tech_radar import Article, LlmError, Summary, extract_text, fetch_body, main, render_note, run, strip_frontmatter
 
 PARIS = ZoneInfo("Europe/Paris")
 NOW_PARIS = datetime(2026, 11, 22, 7, 0, tzinfo=PARIS)
@@ -83,6 +83,11 @@ class RunTest(unittest.TestCase):
 
     def test_render_escapes_brackets(self):
         self.assertIn(r"[Docker \[beta\] ships](https://example.org/a)", render_note(date(2026, 11, 22), "07:00", GOLDEN_ITEMS))
+
+    def test_strip_frontmatter_keeps_body(self):
+        note = "---\ndate: 2026-11-22\ntype: tech-radar\n---\n# 📡 Tech Radar — 2026-11-22\n\nBody.\n"
+        self.assertEqual(strip_frontmatter(note), "# 📡 Tech Radar — 2026-11-22\n\nBody.\n")
+        self.assertEqual(strip_frontmatter("# no frontmatter\n"), "# no frontmatter\n")
 
     def test_extract_text_drops_chrome(self):
         t = extract_text("<html><body><nav>menu</nav><article><p>Real   text</p></article><footer>f</footer></body></html>")
@@ -230,6 +235,24 @@ class MainTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, 1)
         self.assertEqual(out.getvalue().strip(), "❌ Error generating tech radar (unexpected: RuntimeError)")
         self.assertNotIn("sk-secret123", out.getvalue() + err.getvalue())
+
+    def test_main_prints_note_body_after_status(self):
+        day = datetime.now(ZoneInfo("Europe/Paris")).date()
+        rel = f"Tech/Tech Radar/Dailies/{day:%Y}/{day:%m}/{day.isoformat()}.md"
+        note = Path(self.env["TECH_RADAR_VAULT"]) / rel
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text("---\ndate: x\ntype: tech-radar\n---\n# 📡 Tech Radar — test\n\nBody here.\n", encoding="utf-8")
+        out, err = io.StringIO(), io.StringIO()
+        line = f"✅ Daily tech radar available to {rel} on Obsidian"
+        with mock.patch.dict(os.environ, self.env), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                mock.patch("tech_radar.run", return_value=line):
+            code = main()
+        text = out.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn(line, text)
+        self.assertIn("# 📡 Tech Radar — test", text)
+        self.assertIn("Body here.", text)
+        self.assertNotIn("date: x", text)
 
 
 if __name__ == "__main__":

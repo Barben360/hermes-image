@@ -13,8 +13,10 @@ What the script does: reads `Tech/Tech Radar/interests.md` in `/opt/vault` (the 
 never edit it unless asked), the feeds of `feeds.json`, drops links sent on an earlier day
 (`/opt/data/tech-radar/seen.json`, 14 days), asks `deepseek-flash` once to pick the 10 most
 relevant distinct stories, fetches and summarizes them, writes
-`Tech/Tech Radar/Dailies/YYYY/MM/YYYY-MM-DD.md` and prints one line: `✅ …`, `ℹ️ No new
-tech news…` or `❌ Error generating tech radar (<step>: <reason>)`.
+`Tech/Tech Radar/Dailies/YYYY/MM/YYYY-MM-DD.md` and prints the status line (`✅ …`,
+`ℹ️ No new tech news…` or `❌ Error generating tech radar (<step>: <reason>)`) followed, on
+success, by the note's body as Obsidian renders it (frontmatter stripped), so the Matrix
+room carries both the report and the digest.
 
 - Its DeepSeek key is the file `/run/secrets/tech_radar_deepseek_key` (my-homelab,
   Proton Pass `tech-radar/deepseek-api-key`). Never print, copy or log it.
@@ -30,10 +32,10 @@ tech news…` or `❌ Error generating tech radar (<step>: <reason>)`.
   ```sh
   hermes cron create '0 7 * * *' --name tech-radar --script tech-radar/tech_radar.py --no-agent \
     --interpreter /opt/hermes/.venv/bin/python --timezone Europe/Paris --catch-up on \
-    --deliver 'matrix:!PD7fJIs5meRecg5sKAMY7Mpg1uNizVELoglwQeqMn5w'
+    --deliver 'matrix:!q3Q4h7peifc3115wVDICuVZeA2mie_h7j6ea0pbHWTk'
   ```
 
-  (`💬 Général`). Then check its record in `$HERMES_HOME/cron/jobs.json`: `no_agent: true`,
+  (`🖥️ Tech Radar`). Then check its record in `$HERMES_HOME/cron/jobs.json`: `no_agent: true`,
   `script: tech-radar/tech_radar.py`, no prompt, no skill, no model.
 - A run that never happens (Hermes down past the catch-up window, job paused) sends nothing:
   if the owner says the morning line is missing, check `hermes cron list` and the job's last run.

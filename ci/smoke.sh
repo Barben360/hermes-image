@@ -8,6 +8,7 @@
 #   - symlinks planted in the volume give Hermes no file of the image;
 #   - the tech radar's unit tests pass and its script is installed for cron;
 #   - a failed webhook delivery can be retried (patches/webhook_retry.py);
+#   - voice notes go to the managed speech-to-text server (patches/managed_selection.py);
 #   - the journal's cron script pushes a change and refuses a secret;
 #   - morning-brief runs, its cron scripts are installed, the owner's config
 #     survives a restart, and Hermes's own injection scanner lets the job
@@ -79,6 +80,11 @@ platforms:
           prompt: "{markdown}"
           deliver_extra:
             chat_id: "!smoke"
+stt:
+  enabled: true
+  provider: openai
+  openai:
+    base_url: http://stt.internal:8080/v1
 YAML
 chmod 0644 "$WORK/managed.yaml"
 printf 'ghp_smoketest0000000000000000000000000000\n' > "$WORK/github_token"
@@ -137,6 +143,16 @@ hook_retry() { for _ in 1 2 3; do test "$(hook smoke-webhook-token | tail -n 1)"
 hook_refused() { # 404 since v1.0.0: a bad token does not tell that the route exists
     case "$(hook wrong-token | tail -n 1)" in 401 | 404) ;; *) return 1 ;; esac
 }
+# Voice notes go to the server pinned in the managed scope, never to a cloud
+# (patches/managed_selection.py), with nothing in Hermes's own config.yaml.
+stt_target() {
+    x sh -c '! grep -qE "^  provider: openai" /opt/data/config.yaml' &&
+        x sh -c 'cd /opt/hermes && .venv/bin/python -c "
+from speech.transcription import cloud, transcriber
+assert cloud._resolve_openai_audio_client_config() == (\"not-needed\", \"http://stt.internal:8080/v1\")
+assert transcriber._resolve_explicit_openai() == \"openai\""'
+}
+check "the managed speech-to-text server is used" stt_target
 check "a failed webhook delivery can be retried" hook_retry
 check "a webhook with a wrong token is refused" hook_refused
 check "git uses gh as credential helper" \
@@ -176,14 +192,15 @@ wj_refuses() { # wj_refuses <line added to the skill>
     echo "$out" | grep -q '^⚠️ Journal non versionné : secret possible dans skills/cat/one/SKILL.md' &&
         ! echo "$out" | grep -qF "$1" && test "$before" = "$(wj_remote rev-parse main)"
 }
-wj_recovers() { x sh -c 'echo clean > /tmp/wj/data/skills/cat/one/SKILL.md' && journal | grep -q '^📝 ' && test "$(wj_remote show main:skills/cat/one/SKILL.md)" = clean; }
+wj_recovers() { x sh -c 'echo references/delegate-task-concurrency-diagnosis.md > /tmp/wj/data/skills/cat/one/SKILL.md' && journal | grep -q '^📝 ' && test "$(wj_remote show main:skills/cat/one/SKILL.md)" = references/delegate-task-concurrency-diagnosis.md; }
 check "journal commits and pushes a change" wj_first
 check "journal prints nothing when nothing changed" wj_silent
 check "journal refuses a credential Hermes can read, without printing it" wj_refuses "key: planted-credential-value"
 check "journal refuses a token-shaped string" wj_refuses "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+check "journal refuses an API-key-shaped string" wj_refuses "key=sk-abcdefghijklmnopqrstuvwxyz0123456789"
 x sh -c 'echo "MATRIX_PASSWORD=managed-env-value" > /tmp/wj/managed.env'
 check "journal refuses a credential of the managed .env" wj_refuses "pw managed-env-value"
-check "journal commits again once the secret is gone" wj_recovers
+check "journal commits again once the secret is gone (a path with task-… is none)" wj_recovers
 
 MB_SRC=/opt/hermes/skills/homelab/morning-brief
 MB_DST=/opt/data/scripts/morning-brief

@@ -26,10 +26,11 @@ FROM hermes
 
 USER root
 
-# A failed webhook delivery can be retried (Alertmanager's alerts): the reason
-# and when to drop it are in the patch.
+# Fixes to upstream: a failed webhook delivery can be retried (Alertmanager's
+# alerts), a tool provider pinned in the managed scope is used (voice notes).
+# The reason and when to drop each one are in the patch.
 COPY patches/ /tmp/patches/
-RUN /opt/hermes/.venv/bin/python -I /tmp/patches/webhook_retry.py && rm -r /tmp/patches
+RUN set -eu; for p in /tmp/patches/*.py; do /opt/hermes/.venv/bin/python -I "$p"; done; rm -r /tmp/patches
 
 # GitHub CLI from GitHub's apt repository.
 RUN set -eux; \

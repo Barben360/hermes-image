@@ -46,7 +46,8 @@ if ! git diff --cached --quiet; then
         [ -r "$f" ] && [ -f "$f" ] && cat "$f" && echo
     done 2>/dev/null | grep -E '^.{8,}$' >"$VALUES"
     [ -r "$MANAGED_ENV" ] && sed -nE "s/^[A-Z0-9_]*(TOKEN|PASSWORD|KEY|SECRET)[A-Z0-9_]*=[\"']?([^\"']{8,})[\"']?\$/\2/p" "$MANAGED_ENV" >>"$VALUES"
-    SHAPES='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY'
+    # A shape starts a word: "delegate-task-concurrency-…" holds no sk- key.
+    SHAPES='(^|[^A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})|-----BEGIN [A-Z ]*PRIVATE KEY'
     hits=
     while IFS= read -r -d '' f; do
         added=$(git diff --cached --no-color --text -U0 -- "$f" | grep '^+' | tr -d '\0')

@@ -13,7 +13,8 @@ takes over Hermes's browser to sign in) plus:
 - `himalaya` (mail, through protonmail-bridge) and `mcp-grafana` (Grafana MCP server),
   pinned releases checked by sha256;
 - `patches/webhook_retry.py`: a webhook delivery that failed can be retried (Alertmanager's
-  alerts were lost); the build fails when the code it patches changes.
+  alerts were lost); `patches/managed_selection.py`: a tool provider pinned in the managed
+  scope is used (voice notes failed). The build fails when the code they patch changes.
 
 Our skills (`skills/`) are bundled under `/opt/hermes/skills/homelab/`: Hermes syncs them
 into its own skills at every start (it keeps the ones it customized).

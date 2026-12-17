@@ -4,7 +4,7 @@ the morning brief through?
 Every morning Hermes assembles the job prompt, the skill and the script's stdout,
 scans the result and, on a hit, blocks the run: no brief that morning. This
 runs that same code (Hermes's cron/scheduler_prompt.py and
-tools/cronjob_prompt_scan.py, from the image) over the job prompt and skill
+cron/prompt_scan.py, from the image) over the job prompt and skill
 the image ships and a given script output:
 
   - create time: `hermes cron create` scans the job prompt with the strict set;
@@ -30,8 +30,8 @@ sys.path.insert(0, "/opt/hermes")
 
 import cron.scheduler as sched  # noqa: E402  (binds scheduler_prompt's late references)
 from cron.scheduler_prompt import _build_job_prompt  # noqa: E402
-import tools.cronjob_prompt_scan as scan_mod  # noqa: E402
-from tools.cronjob_prompt_scan import _scan_cron_prompt, _scan_cron_skill_assembled  # noqa: E402
+import cron.prompt_scan as scan_mod  # noqa: E402
+from cron.prompt_scan import _scan_cron_prompt, _scan_cron_skill_assembled  # noqa: E402
 
 if sys.argv[1:2] == ["--patterns"]:
     with open(sys.argv[2], encoding="utf-8") as f:

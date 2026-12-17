@@ -6,8 +6,8 @@
 # Stable upstream releases only (Renovate, renovate.json); every build passes
 # ci/smoke.sh before it is pushed. Add a tool: a layer below + a check in
 # ci/smoke.sh, through a PR (AGENTS.md).
-ARG HERMES_VERSION=v0.23.1-desktop
-FROM nousresearch/hermes-agent:${HERMES_VERSION}@sha256:385725287c207b1517717167d8ac8631e5e7cd2d47a9954df18b6e95b6e5e78b AS hermes
+ARG HERMES_VERSION=v1.0.6-desktop
+FROM nousresearch/hermes-agent:${HERMES_VERSION}@sha256:22f101e9e5122e7eb95f47abd52846136c17d0db45943b0fdb0f7ca13a6c129f AS hermes
 
 # morning-brief (skills/morning-brief): the morning brief's data collector,
 # Go, vendored (no download at build). gofmt, vet and the tests run here, so a
@@ -25,6 +25,11 @@ RUN set -eux; \
 FROM hermes
 
 USER root
+
+# A failed webhook delivery can be retried (Alertmanager's alerts): the reason
+# and when to drop it are in the patch.
+COPY patches/ /tmp/patches/
+RUN /opt/hermes/.venv/bin/python -I /tmp/patches/webhook_retry.py && rm -r /tmp/patches
 
 # GitHub CLI from GitHub's apt repository.
 RUN set -eux; \

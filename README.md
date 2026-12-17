@@ -17,6 +17,8 @@ Our skills (`skills/`) are bundled under `/opt/hermes/skills/homelab/`: Hermes s
 into its own skills at every start (it keeps the ones it customized).
 `tech-radar` also ships a cron script, which `rootfs/etc/cont-init.d/60-homelab-tech-radar`
 installs into `/opt/data/scripts/tech-radar/` at every start (Hermes runs cron scripts only from there).
+So does `workspace-journal` (`journal.sh`, by `80-homelab-workspace-journal`): the daily commit of
+Hermes's own state to its private repo, with no model turn.
 
 `morning-brief/` is the morning brief's data collector (Go, vendored): a build stage runs
 gofmt, `go vet` and its tests, then the binary goes to `/usr/local/bin/morning-brief`. Skill

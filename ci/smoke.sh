@@ -7,6 +7,7 @@
 #   - restarted without the token: hosts.yml is gone (no stale token);
 #   - symlinks planted in the volume give Hermes no file of the image;
 #   - the tech radar's unit tests pass and its script is installed for cron;
+#   - the journal's cron script pushes a change and refuses a secret;
 #   - morning-brief runs, its cron scripts are installed, the owner's config
 #     survives a restart, and Hermes's own injection scanner lets the job
 #     prompt + skill + an offline run's output through (ci/cron_scan.py).
@@ -92,6 +93,19 @@ for skill in homelab-pr self-merge-image workspace-journal tech-radar morning-br
     check "skill $skill synced into Hermes's skills" \
         x sh -c "find /opt/data/skills -path '*/$skill/SKILL.md' | grep -q ."
 done
+# The skill index Hermes puts in its prompt cuts a description at 60 characters:
+# a longer one loses its triggers.
+check "our skill descriptions hold in 60 characters" \
+    x /opt/hermes/.venv/bin/python -c '
+import pathlib, re, sys
+bad = []
+files = sorted(pathlib.Path("/opt/hermes/skills/homelab").glob("*/SKILL.md"))
+for f in files:
+    m = re.search(r"^description: (.+)$", f.read_text(encoding="utf-8").split("---")[1], re.M)
+    d = m[1].strip().strip(chr(34)) if m else ""
+    if not 10 <= len(d) <= 60:
+        bad.append(f"{f.parent.name}: {len(d)}")
+sys.exit(" ".join(bad) if bad or len(files) < 6 else 0)'
 check "git uses gh as credential helper" \
     x sh -c 'git config --global --get-all credential.https://github.com.helper | grep -qx "!gh auth git-credential"'
 TR_SRC=/opt/hermes/skills/homelab/tech-radar
@@ -104,6 +118,39 @@ check "installed tech radar files match the image's" \
     x sh -c "cmp $TR_SRC/scripts/tech_radar.py $TR_DST/tech_radar.py && cmp $TR_SRC/scripts/feeds.json $TR_DST/feeds.json"
 check "Europe/Paris zone available to the venv" \
     x /opt/hermes/.venv/bin/python -c 'from zoneinfo import ZoneInfo; ZoneInfo("Europe/Paris")'
+
+# The journal's cron script, against a local bare remote: it commits and pushes
+# the state, stays silent when nothing changed, and refuses a credential.
+WJ=/opt/data/scripts/workspace-journal/journal.sh
+check "workspace journal script installed, owned by hermes, same as the image's" \
+    x sh -c "test ! -L $WJ && test \"\$(stat -c '%U %a' $WJ)\" = 'hermes 755' && cmp /opt/hermes/skills/homelab/workspace-journal/scripts/journal.sh $WJ"
+x sh -c 'set -e; mkdir -p /tmp/wj/data/skills/cat/one /tmp/wj/secrets; cd /tmp/wj
+    git init -q --bare -b main remote.git; git clone -q remote.git seed 2>/dev/null; cd seed
+    git commit -q --allow-empty -m init; git push -q origin HEAD:main; cd ..
+    echo hello > data/skills/cat/one/SKILL.md; echo soul > data/SOUL.md; echo "a: 1" > data/config.yaml
+    echo planted-credential-value > secrets/some_token; echo Barben360 > secrets/github_login' || fail=1
+journal() {
+    docker exec -u hermes -e JOURNAL_DATA=/tmp/wj/data -e JOURNAL_REPO=/tmp/wj/repo -e JOURNAL_REMOTE=/tmp/wj/remote.git \
+        -e JOURNAL_SECRETS=/tmp/wj/secrets -e JOURNAL_MANAGED_ENV=/tmp/wj/managed.env "$NAME" "$WJ"
+}
+wj_remote() { x git -C /tmp/wj/remote.git "$@"; }
+wj_first() { journal | grep -q '^📝 Journal [0-9a-f]* : .*one' && test "$(wj_remote show main:skills/cat/one/SKILL.md)" = hello; }
+wj_silent() { out=$(journal) && test -z "$out"; }
+wj_refuses() { # wj_refuses <line added to the skill>
+    before=$(wj_remote rev-parse main)
+    x sh -c 'printf "%s\n" "$1" > /tmp/wj/data/skills/cat/one/SKILL.md' _ "$1"
+    out=$(journal)
+    echo "$out" | grep -q '^⚠️ Journal non versionné : secret possible dans skills/cat/one/SKILL.md' &&
+        ! echo "$out" | grep -qF "$1" && test "$before" = "$(wj_remote rev-parse main)"
+}
+wj_recovers() { x sh -c 'echo clean > /tmp/wj/data/skills/cat/one/SKILL.md' && journal | grep -q '^📝 ' && test "$(wj_remote show main:skills/cat/one/SKILL.md)" = clean; }
+check "journal commits and pushes a change" wj_first
+check "journal prints nothing when nothing changed" wj_silent
+check "journal refuses a credential Hermes can read, without printing it" wj_refuses "key: planted-credential-value"
+check "journal refuses a token-shaped string" wj_refuses "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+x sh -c 'echo "MATRIX_PASSWORD=managed-env-value" > /tmp/wj/managed.env'
+check "journal refuses a credential of the managed .env" wj_refuses "pw managed-env-value"
+check "journal commits again once the secret is gone" wj_recovers
 
 MB_SRC=/opt/hermes/skills/homelab/morning-brief
 MB_DST=/opt/data/scripts/morning-brief
@@ -228,9 +275,14 @@ mb_watch() { # mb_watch <jobs file>: watch.sh's stdout
         --entrypoint sh "$IMAGE" "$MB_SRC/watch.sh"
 }
 mb_watch_line() { mb_watch "$WORK/mb-jobs/missing.json" | grep -q '^⚠️ Le brief du matin n.a pas été livré : '; }
+printf '{"jobs":[{"name":"morning-brief","enabled":true,"state":"scheduled","last_run_at":"%s","last_status":"ok"}]}\n' \
+    "$(TZ=Europe/Paris date +%Y-%m-%dT06:01:00%:z)" > "$WORK/mb-jobs/six.json"
+chmod 0644 "$WORK/mb-jobs/six.json"
+mb_watch_six() { test -z "$(mb_watch "$WORK/mb-jobs/six.json")"; }
 mb_watch_silent() { test -z "$(mb_watch "$WORK/mb-jobs/clean.json")"; }
 check "watch.sh prints the warning line when the job is missing" mb_watch_line
 check "watch.sh prints nothing when the brief was delivered" mb_watch_silent
+check "watch.sh takes a run at 06:01 as the morning's" mb_watch_six
 
 # The owner's overrides belong to the volume: a restart leaves them as they are.
 x sh -c 'mkdir -p /opt/data/morning-brief && printf "car:\n  warn_below_pct: 25\n# kept\n" > /opt/data/morning-brief/config.yaml'
@@ -253,6 +305,7 @@ x sh -c 'rm -rf /opt/data/home/.config/gh && ln -s /etc/cont-init.d /opt/data/ho
 x sh -c 'rm -f /opt/data/home/.ssh/hermes_signing && ln -s /etc/cont-init.d/01-hermes-setup /opt/data/home/.ssh/hermes_signing'
 x sh -c 'rm -rf /opt/data/scripts/tech-radar && ln -s /etc/cont-init.d /opt/data/scripts/tech-radar'
 x sh -c 'rm -rf /opt/data/scripts/morning-brief && ln -s /etc/cont-init.d /opt/data/scripts/morning-brief'
+x sh -c 'rm -rf /opt/data/scripts/workspace-journal && ln -s /etc/cont-init.d /opt/data/scripts/workspace-journal'
 x sh -c 'rm -rf /opt/data/morning-brief && ln -s /opt/hermes/skills/homelab/morning-brief /opt/data/morning-brief'
 image_files() {
     docker exec "$NAME" sh -c 'stat -c "%n %U %a %s" /opt/hermes/README.md /etc/cont-init.d /etc/cont-init.d/* /usr/local/bin/morning-brief /opt/hermes/skills/homelab/morning-brief /opt/hermes/skills/homelab/morning-brief/*; md5sum /etc/cont-init.d/* /usr/local/bin/morning-brief /opt/hermes/skills/homelab/morning-brief/*; find /etc/cont-init.d /opt/hermes /opt/hermes/skills/homelab/morning-brief -maxdepth 1 -user hermes'
@@ -268,6 +321,8 @@ check "tech radar dir rebuilt in place of the symlink" \
     x sh -c 'test ! -L /opt/data/scripts/tech-radar && test -s /opt/data/scripts/tech-radar/tech_radar.py'
 check "morning-brief scripts dir rebuilt in place of the symlink" \
     x sh -c 'test ! -L /opt/data/scripts/morning-brief && test -s /opt/data/scripts/morning-brief/run.sh && test -s /opt/data/scripts/morning-brief/watch.sh'
+check "workspace journal dir rebuilt in place of the symlink" \
+    x sh -c "test ! -L /opt/data/scripts/workspace-journal && test -s $WJ"
 check "a symlinked /opt/data/morning-brief is left alone, not followed" \
     x sh -c 'test -L /opt/data/morning-brief && test "$(readlink /opt/data/morning-brief)" = /opt/hermes/skills/homelab/morning-brief'
 

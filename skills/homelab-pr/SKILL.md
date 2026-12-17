@@ -1,9 +1,12 @@
 ---
 name: homelab-pr
-description: Propose a change to the owner's server configuration (Barben360/my-homelab) — an issue, or a PR from a hermes/* branch. Use when something about morpheus, its services, your sandbox or your managed settings should change. Never push to main and never merge there; the owner reviews and merges.
+description: "Change morpheus or my-homelab: open an issue or a PR."
 ---
 
 # Propose a change to my-homelab
+
+Use when something about morpheus, its services, your sandbox or your managed settings
+should change: an issue, or a PR from a `hermes/*` branch. The owner reviews and merges.
 
 Your GitHub token is the owner's: GitHub lets you push anywhere in
 https://github.com/Barben360/my-homelab, including `main`. Pushing to `main` deploys

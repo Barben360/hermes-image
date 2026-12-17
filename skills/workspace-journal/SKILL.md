@@ -1,22 +1,24 @@
 ---
 name: workspace-journal
-description: Version your own state (skills, SOUL.md, user config.yaml) in the private repo Barben360/hermes-workspace. Run after every change you make to yourself, and daily at 05:00 Europe/Paris.
+description: "Version your own skills, SOUL.md and config after a change."
 ---
 
 # Workspace journal
 
-Keeps a reviewable history of how you change yourself. Never commit secrets.
+Keeps a reviewable history of how you change yourself, in the private repo
+Barben360/hermes-workspace (clone: `/opt/data/home/hermes-workspace`).
 
-1. Clone once: `gh repo clone Barben360/hermes-workspace ~/hermes-workspace`; then
-   `git -C ~/hermes-workspace pull --ff-only`.
-2. Copy into it (replace, mirror deletions): `$HERMES_HOME/skills/` → `skills/`,
-   `$HERMES_HOME/SOUL.md` → `SOUL.md`, `$HERMES_HOME/config.yaml` → `config.yaml`.
-3. Never copy `.env`, `auth.json`, `memories/`, `sessions/`, `state.db*`,
-   `platforms/` (Matrix E2EE keys), `home/.config/gh/`, `recovery-key*`, or any file
-   holding a token. Before committing, check the staged diff for secrets
-   (`token`, `key`, `password`, `ghp_`, `github_pat_`, `sk-`); if any, unstage and
-   tell the owner.
-4. If there are changes: commit "📝 Journal <date>: <one-line summary>" and push to
-   `main`. Nothing changed: do nothing.
-5. Schedule: a daily cron job at 05:00 Europe/Paris (the nightly backup stops you
-   around 03:00 UTC). Create it once if it does not exist.
+- **After every change you make to yourself**, run:
+  `/opt/data/scripts/workspace-journal/journal.sh`. It mirrors `skills/`, `SOUL.md` and
+  `config.yaml`, checks the diff for secrets, commits as you and pushes to `main`. It prints
+  one line with the commit, nothing when nothing changed.
+- **Every day at 05:00 Europe/Paris** cron job `workspace-journal` runs the same script with
+  `no_agent: true`: no model turn, its line goes to `⚙️ Setup`. Keep it no-agent: an
+  unattended agent turn may not push to `main`.
+- **`⚠️ Journal non versionné : secret possible dans <files>`**: nothing was committed. Move
+  the value out of the named file (a skill never holds a secret), tell the owner, rerun. Never
+  go around the check.
+- Never add `.env`, `auth.json`, `memories/`, `sessions/`, `state.db*`, `platforms/` (Matrix
+  E2EE keys), `home/.config/gh/` or a `recovery-key*` to that repo.
+- The script comes from your image (`skills/workspace-journal/scripts/`, hermes-image) and is
+  reinstalled at every start: change it there, through a PR.

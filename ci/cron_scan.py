@@ -1,7 +1,7 @@
 """Scanner oracle for ci/smoke.sh: does Hermes's own cron injection scanner let
 the morning brief through?
 
-At 07:15 Hermes assembles the job prompt, the skill and the script's stdout,
+Every morning Hermes assembles the job prompt, the skill and the script's stdout,
 scans the result and, on a hit, blocks the run: no brief that morning. This
 runs that same code (Hermes's cron/scheduler_prompt.py and
 tools/cronjob_prompt_scan.py, from the image) over the job prompt and skill

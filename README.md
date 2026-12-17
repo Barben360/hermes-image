@@ -11,7 +11,9 @@ takes over Hermes's browser to sign in) plus:
   and commits as `Hermes <hermes@bbarrois.tech>`, SSH-signed with a key kept in the volume
   (its public key is printed in the container log at start);
 - `himalaya` (mail, through protonmail-bridge) and `mcp-grafana` (Grafana MCP server),
-  pinned releases checked by sha256.
+  pinned releases checked by sha256;
+- `patches/webhook_retry.py`: a webhook delivery that failed can be retried (Alertmanager's
+  alerts were lost); the build fails when the code it patches changes.
 
 Our skills (`skills/`) are bundled under `/opt/hermes/skills/homelab/`: Hermes syncs them
 into its own skills at every start (it keeps the ones it customized).

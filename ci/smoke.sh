@@ -7,6 +7,7 @@
 #   - restarted without the token: hosts.yml is gone (no stale token);
 #   - symlinks planted in the volume give Hermes no file of the image;
 #   - the tech radar's unit tests pass and its script is installed for cron;
+#   - a failed webhook delivery can be retried (patches/webhook_retry.py);
 #   - the journal's cron script pushes a change and refuses a secret;
 #   - morning-brief runs, its cron scripts are installed, the owner's config
 #     survives a restart, and Hermes's own injection scanner lets the job
@@ -45,6 +46,7 @@ start() { # start [with-token]
     fi
     # shellcheck disable=SC2086
     docker run -d --name "$NAME" -v "$VOL:/opt/data" $secrets \
+        -v "$WORK/managed.yaml:/etc/hermes/config.yaml:ro" \
         -e API_SERVER_ENABLED=true -e API_SERVER_HOST=127.0.0.1 \
         "$IMAGE" gateway run >/dev/null
     i=0
@@ -60,6 +62,25 @@ start() { # start [with-token]
     echo "ok   /health answers"
 }
 
+# A route like morpheus's alerts one, towards a Matrix that is not connected:
+# every delivery fails.
+cat > "$WORK/managed.yaml" <<'YAML'
+platforms:
+  webhook:
+    enabled: true
+    extra:
+      host: 127.0.0.1
+      port: 8644
+      routes:
+        alerts:
+          secret: smoke-webhook-token
+          deliver: matrix
+          deliver_only: true
+          prompt: "{markdown}"
+          deliver_extra:
+            chat_id: "!smoke"
+YAML
+chmod 0644 "$WORK/managed.yaml"
 printf 'ghp_smoketest0000000000000000000000000000\n' > "$WORK/github_token"
 printf 'smoke-bot\n' > "$WORK/github_login"
 chmod 0644 "$WORK/github_token" "$WORK/github_login"
@@ -106,6 +127,18 @@ for f in files:
     if not 10 <= len(d) <= 60:
         bad.append(f"{f.parent.name}: {len(d)}")
 sys.exit(" ".join(bad) if bad or len(files) < 6 else 0)'
+# Alertmanager retries on a 502 with the same body: Hermes must try again, not
+# answer 200 "duplicate" (patches/webhook_retry.py). A bad token stays refused.
+hook() { # hook <token>: status and body of one post
+    x curl -sS -m 30 -w '\n%{http_code}' -H 'Content-Type: application/json' -H "X-Gitlab-Token: $1" \
+        -d '{"markdown":"smoke alert"}' http://127.0.0.1:8644/webhooks/alerts
+}
+hook_retry() { for _ in 1 2 3; do test "$(hook smoke-webhook-token | tail -n 1)" = 502 || return 1; done; }
+hook_refused() { # 404 since v1.0.0: a bad token does not tell that the route exists
+    case "$(hook wrong-token | tail -n 1)" in 401 | 404) ;; *) return 1 ;; esac
+}
+check "a failed webhook delivery can be retried" hook_retry
+check "a webhook with a wrong token is refused" hook_refused
 check "git uses gh as credential helper" \
     x sh -c 'git config --global --get-all credential.https://github.com.helper | grep -qx "!gh auth git-credential"'
 TR_SRC=/opt/hermes/skills/homelab/tech-radar

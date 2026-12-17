@@ -1,11 +1,14 @@
 ---
 name: tech-radar
-description: Daily Tech Radar digest written to the owner's Obsidian vault by a no-agent cron script (deepseek-flash). Read before touching the tech-radar cron job, its script or its note.
+description: "Tech radar: the daily tech news job, its script and note."
 ---
 
 # Tech Radar
 
-Every day at 07:00 Europe/Paris, cron job `tech-radar` runs `tech-radar/tech_radar.py`
+A digest written to the owner's Obsidian vault by a no-agent cron script (`deepseek-flash`).
+Read before touching the `tech-radar` cron job, its script or its note.
+
+Every day at 05:30 Europe/Paris, cron job `tech-radar` runs `tech-radar/tech_radar.py`
 (installed from this image into `$HERMES_HOME/scripts/tech-radar/` at every start) with
 `no_agent: true`: no agent turn, its stdout is posted to Matrix as is.
 
@@ -32,7 +35,7 @@ room carries both the report and the digest.
   check the flags with `hermes cron create --help`:
 
   ```sh
-  hermes cron create '0 7 * * *' --name tech-radar --script tech-radar/tech_radar.py --no-agent \
+  hermes cron create '30 5 * * *' --name tech-radar --script tech-radar/tech_radar.py --no-agent \
     --interpreter /opt/hermes/.venv/bin/python --timezone Europe/Paris --catch-up on \
     --deliver 'matrix:!q3Q4h7peifc3115wVDICuVZeA2mie_h7j6ea0pbHWTk'
   ```

@@ -1,9 +1,12 @@
 ---
 name: morning-brief
-description: The owner's daily Matrix brief (07:15 Europe/Paris), written from the morning-brief collector's output. Read it every morning when the job runs, and before changing what the brief shows, its time, its room or its config.
+description: "Morning brief: write it, change it, debug a bad one."
 ---
 
 # Morning brief
+
+Written from the `morning-brief` collector's output. Read it every morning when the job
+runs, and before changing what the brief shows, its time, its room or its config.
 
 One message a day in `💬 Général`, readable in 30 seconds on a phone, that changes three
 things in the owner's morning:
@@ -117,18 +120,18 @@ All changes go through the program, as hermes, from a shell in the container. It
 
 ## The jobs
 
-- `morning-brief`: `15 7 * * *` Europe/Paris, agent mode, `--script morning-brief/run.sh`,
+- `morning-brief`: `0 6 * * *` Europe/Paris, agent mode, `--script morning-brief/run.sh`,
   `--skill morning-brief`, `--catch-up on`, `--reasoning-effort low`, delivered (and failures
-  too) to `💬 Général` (the tech-radar job's room: read its id from that job's record), per-job
+  too) to `💬 Général` (its room id is in the job's record), per-job
   `enabled_toolsets: []` and `attach_to_session: false`. Its prompt is exactly
   `job-prompt.txt` next to this file (the smoke test scanned that text with this skill).
 - `morning-brief-watch`: `45 7 * * *` Europe/Paris, `--no-agent`,
   `--script morning-brief/watch.sh`, same room: one line when today's brief was not
   delivered, nothing otherwise.
 - Time or room: `hermes cron edit <id>`, then check the record in
-  `$HERMES_HOME/cron/jobs.json`. The watcher counts a run before 07:00 local as not the
-  morning's: moving the brief before 07:00 also needs `--after HH:MM` in `watch.sh` (a
-  hermes-image PR, see below). Keep `enabled_toolsets: []` (without it the run gets every
+  `$HERMES_HOME/cron/jobs.json`. The watcher counts a run before 05:30 local
+  (`--after` in `watch.sh`) as not the morning's: moving the brief before 05:30 also needs a
+  hermes-image PR there. Keep `enabled_toolsets: []` (without it the run gets every
   cron tool while it reads third-party text) and `attach_to_session: false` (on Matrix,
   `true` opens a thread: a `Hermes — morning-brief` root message, the brief as its reply;
   the owner wants one message). Set both through the `cronjob` tool (`cronjob_manage`); the

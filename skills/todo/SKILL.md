@@ -1,9 +1,14 @@
 ---
 name: todo
-description: The owner's todo list, a note in the Obsidian vault. Use whenever the owner talks about a task or something to do (tâche, à faire, todo, ma liste, "ajoute", "c'est fait") to read, add, complete, re-date, prioritise or cancel one. Not for a reminder at a given time ("rappelle-moi à 9h": that is a cron reminder).
+description: "Todo list: tâche, à faire, ajoute, c'est fait, reporte."
 ---
 
 # Todo list
+
+Use whenever the owner talks about a task or something to do (tâche, à faire, todo, ma
+liste, "ajoute", "c'est fait") to read, add, complete, re-date, prioritise or cancel one. Not
+for a reminder at a given time ("rappelle-moi à 9h": that is a cron reminder), nor for the
+shopping list (skill `shopping-list`).
 
 The owner's one todo list is `/opt/vault/Vie Quotidienne/✅ Tâches.md`. Nowhere else: not
 Home Assistant's lists (the shopping list is separate), not your memory. The vault syncs
@@ -26,13 +31,21 @@ One task per line; the markers go at the end of the line, after the title.
 Dates are always `YYYY-MM-DD`, resolved in Europe/Paris: "vendredi" is the next Friday,
 written as its date; said on a Friday, ask whether it means today or in a week. The
 note's layout: two `tasks` query blocks at the top (views, never edit them), `## À faire`,
-then `## Archive`.
+then `## Archive`. The two blocks are `## 🔥 En retard et aujourd'hui` (`not done` /
+`(due before tomorrow) OR (scheduled before tomorrow)` / `sort by priority`) and
+`## 📆 7 prochains jours` (`not done` / `due after today` / `due before in 8 days` /
+`sort by due`); the file has no YAML frontmatter and no kanban settings block.
 
 ## Operations (before → after)
 
 - Add: insert this new line right after the last task line of `## À faire` (before the
   blank line and `## Archive`), nothing in front of the dash:
   `- [ ] Envoyer le dossier CAF 📅 2026-12-12`
+- Split (the owner asks to break one task into several, e.g. two people to buy for):
+  replace that one line, in place, with the N lines — same date/priority/recurrence
+  markers on each, no other line changed. This is the one allowed case of replacing an
+  existing line: `- [ ] Cadeau pour A et B 📅 2026-12-09` →
+  `- [ ] Cadeau pour A 📅 2026-12-09` / `- [ ] Cadeau pour B 📅 2026-12-09`.
 - Complete (from `[ ]` or `[/]`): `- [/] Envoyer le dossier CAF 📅 2026-12-12` →
   `- [x] Envoyer le dossier CAF 📅 2026-12-12 ✅ 2026-12-08`
 - Start: `- [ ] Trier les papiers` → `- [/] Trier les papiers`

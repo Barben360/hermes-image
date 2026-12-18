@@ -2,7 +2,7 @@
 """Tech Radar: daily tech news digest written to the owner's Obsidian vault.
 
 Run by a Hermes cron job with no agent (`no_agent`): RSS/Atom feeds -> one
-deepseek-flash call that ranks and de-duplicates -> the 10 article bodies ->
+model call that ranks and de-duplicates -> the 10 article bodies ->
 one summary per article -> a daily note -> one status line on stdout, which
 Hermes posts to Matrix verbatim. Handled failures print a `❌` line and exit 0
 (a non-zero exit makes Hermes wrap the output in its own failure message).
@@ -27,9 +27,9 @@ from typing import Callable, Protocol
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-DEFAULT_MODEL = "deepseek-flash"
-DEFAULT_BASE_URL = "https://api.deepseek.com"
-DEFAULT_KEY_FILE = "/run/secrets/tech_radar_deepseek_key"
+DEFAULT_MODEL = "mistral-5-nano"
+DEFAULT_BASE_URL = "https://api.mistral.ai/v1"
+DEFAULT_KEY_FILE = "/run/secrets/mistral_key"
 DEFAULT_VAULT = "/opt/vault"
 DEFAULT_STATE = "/opt/data/tech-radar/seen.json"
 DEFAULT_FEEDS = str(SCRIPT_DIR / "feeds.json")
@@ -218,8 +218,20 @@ class Llm(Protocol):
     def complete_json(self, system: str, user: str) -> dict: ...
 
 
-class DeepSeekLlm:
-    """DeepSeek's OpenAI-compatible API in JSON output mode. Errors never carry the key."""
+def _answer_text(content: object) -> str:
+    """The answer alone: Mistral's reasoning models send a list of `thinking` and `text` blocks."""
+    if isinstance(content, str):
+        return content
+    texts = []
+    for block in content if isinstance(content, list) else []:
+        get = block.get if isinstance(block, dict) else lambda name, b=block: getattr(b, name, None)
+        if get("type") == "text" and isinstance(get("text"), str):
+            texts.append(get("text"))
+    return "".join(texts)
+
+
+class ChatLlm:
+    """An OpenAI-compatible chat API (Mistral's) in JSON output mode. Errors never carry the key."""
 
     def __init__(self, api_key: str, base_url: str, model: str):
         import openai  # in Hermes's venv; imported here so the rest runs without it
@@ -236,10 +248,9 @@ class DeepSeekLlm:
             resp = self._client.chat.completions.create(
                 model=self._model,
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-                response_format={"type": "json_object"},
-                temperature=0.2,
+                response_format={"type": "json_object"},  # no temperature: Mistral 5 answers 400 to one
             )
-            content = resp.choices[0].message.content or ""
+            content = _answer_text(resp.choices[0].message.content)
         except Exception as e:
             raise LlmError(self._hide(f"{type(e).__name__}: {e}")) from None
         try:
@@ -550,7 +561,7 @@ def main() -> int:
         print(_fail("config: key file missing"))
         return 0
     try:
-        llm = DeepSeekLlm(key, env("TECH_RADAR_BASE_URL", DEFAULT_BASE_URL), env("TECH_RADAR_MODEL", DEFAULT_MODEL))
+        llm = ChatLlm(key, env("TECH_RADAR_BASE_URL", DEFAULT_BASE_URL), env("TECH_RADAR_MODEL", DEFAULT_MODEL))
         now = datetime.now(ZoneInfo(PARIS))
         vault = Path(env("TECH_RADAR_VAULT", DEFAULT_VAULT))
         line = run(

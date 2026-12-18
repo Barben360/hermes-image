@@ -1,8 +1,9 @@
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from helpers import FakeLlm, art, arts
-from tech_radar import DeepSeekLlm, LlmError, Summary, rank, summarize
+from tech_radar import ChatLlm, LlmError, Summary, rank, summarize
 
 
 class RankTest(unittest.TestCase):
@@ -68,32 +69,49 @@ class SummarizeTest(unittest.TestCase):
         self.assertEqual(summarize(llm, "i", art("t"), "").summary, "Content unavailable.")
 
 
-class DeepSeekTest(unittest.TestCase):
-    def test_deepseek_error_hides_key(self):
+def answer(content):
+    return [mock.Mock(message=mock.Mock(content=content))]
+
+
+THINKING = {"type": "thinking", "thinking": [{"type": "text", "text": '{"ok": "thought"}'}]}
+
+
+class ChatLlmTest(unittest.TestCase):
+    def ask(self, content):
+        with mock.patch("openai.OpenAI") as client_cls:
+            create = client_cls.return_value.chat.completions.create
+            create.return_value.choices = answer(content)
+            return ChatLlm("k", "https://api.mistral.ai/v1", "mistral-5-nano").complete_json("s", "u"), create, client_cls
+
+    def test_error_hides_key(self):
         with mock.patch("openai.OpenAI") as client_cls:
             client_cls.return_value.chat.completions.create.side_effect = Exception("bad key sk-secret123")
-            llm = DeepSeekLlm("sk-secret123", "https://api.deepseek.com", "deepseek-flash")
+            llm = ChatLlm("sk-secret123", "https://api.mistral.ai/v1", "mistral-5-nano")
             with self.assertRaises(LlmError) as cm:
                 llm.complete_json("s", "u")
         self.assertNotIn("sk-secret123", str(cm.exception))
         self.assertIn("***", str(cm.exception))
 
-    def test_deepseek_sends_json_mode_and_model(self):
-        with mock.patch("openai.OpenAI") as client_cls:
-            create = client_cls.return_value.chat.completions.create
-            create.return_value.choices = [mock.Mock(message=mock.Mock(content='{"ok": 1}'))]
-            llm = DeepSeekLlm("k", "https://api.deepseek.com", "deepseek-flash")
-            self.assertEqual(llm.complete_json("s", "u"), {"ok": 1})
+    def test_sends_json_mode_and_model_without_temperature(self):
+        data, create, client_cls = self.ask('{"ok": 1}')
+        self.assertEqual(data, {"ok": 1})
         kwargs = create.call_args.kwargs
-        self.assertEqual(kwargs["model"], "deepseek-flash")
+        self.assertEqual(kwargs["model"], "mistral-5-nano")
         self.assertEqual(kwargs["response_format"], {"type": "json_object"})
-        client_cls.assert_called_once_with(api_key="k", base_url="https://api.deepseek.com", timeout=120, max_retries=2)
+        self.assertNotIn("temperature", kwargs)  # Mistral 5 answers 400 to one
+        client_cls.assert_called_once_with(api_key="k", base_url="https://api.mistral.ai/v1", timeout=120, max_retries=2)
 
-    def test_deepseek_non_json_is_llm_error(self):
-        with mock.patch("openai.OpenAI") as client_cls:
-            client_cls.return_value.chat.completions.create.return_value.choices = [mock.Mock(message=mock.Mock(content="nope"))]
-            with self.assertRaises(LlmError):
-                DeepSeekLlm("k", "u", "m").complete_json("s", "u")
+    def test_answer_in_blocks_skips_the_thinking(self):
+        self.assertEqual(self.ask([THINKING, {"type": "text", "text": '{"ok": '}, {"type": "text", "text": "1}"}])[0], {"ok": 1})
+
+    def test_answer_in_sdk_objects(self):
+        blocks = [SimpleNamespace(**THINKING), SimpleNamespace(type="text", text='{"ok": 1}')]
+        self.assertEqual(self.ask(blocks)[0], {"ok": 1})
+
+    def test_unusable_answers_are_llm_errors(self):
+        for content in ("nope", "[1]", "", None, [], [THINKING], [{"type": "text", "text": None}]):
+            with self.subTest(content=content), self.assertRaises(LlmError):
+                self.ask(content)
 
 
 if __name__ == "__main__":

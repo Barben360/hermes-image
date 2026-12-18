@@ -5,7 +5,7 @@ description: "Tech radar: the daily tech news job, its script and note."
 
 # Tech Radar
 
-A digest written to the owner's Obsidian vault by a no-agent cron script (`deepseek-flash`).
+A digest written to the owner's Obsidian vault by a no-agent cron script (`mistral-5-nano`).
 Read before touching the `tech-radar` cron job, its script or its note.
 
 Every day at 05:30 Europe/Paris, cron job `tech-radar` runs `tech-radar/tech_radar.py`
@@ -14,15 +14,15 @@ Every day at 05:30 Europe/Paris, cron job `tech-radar` runs `tech-radar/tech_rad
 
 What the script does: reads `Tech/Tech Radar/interests.md` in `/opt/vault` (the owner's,
 never edit it unless asked), the feeds of `feeds.json`, drops links sent on an earlier day
-(`/opt/data/tech-radar/seen.json`, 14 days), asks `deepseek-flash` once to pick the 10 most
+(`/opt/data/tech-radar/seen.json`, 14 days), asks `mistral-5-nano` once to pick the 10 most
 relevant distinct stories, fetches and summarizes them, writes
 `Tech/Tech Radar/Dailies/YYYY/MM/YYYY-MM-DD.md` and prints the status line (`✅ …`,
 `ℹ️ No new tech news…` or `❌ Error generating tech radar (<step>: <reason>)`) followed, on
 success, by the note's body as Obsidian renders it (frontmatter stripped), so the Matrix
 room carries both the report and the digest.
 
-- Its DeepSeek key is the file `/run/secrets/tech_radar_deepseek_key` (my-homelab,
-  Proton Pass `tech-radar/deepseek-api-key`). Never print, copy or log it.
+- Its Mistral key is the file `/run/secrets/mistral_key` (my-homelab, Proton Pass
+  `mistral/hermes-morpheus-api-key`). Never print, copy or log it.
 - Run it by hand: `/opt/hermes/.venv/bin/python $HERMES_HOME/scripts/tech-radar/tech_radar.py`
   (writes the note and prints the line, posts nothing). A rerun the same day rebuilds the
   day's note. Never `hermes cron run` from a shell: that process logs into Matrix itself as

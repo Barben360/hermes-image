@@ -38,7 +38,9 @@ Every PR and push to `main` builds the image and runs `ci/smoke.sh`; `main` push
 it and raises `deploy:hermes` (`homelab rollback hermes` goes back).
 
 `main` is protected: PR + green `image` check, no bypass. Renovate bumps the base image
-(stable `vX.Y.Z-desktop`, digest pinned) and Actions, and automerges once green. Tool
+(stable `vX.Y.Z-desktop`, digest pinned) and Actions, and automerges once green. A major
+Hermes release is not automerged: the owner merges it by hand, after a rehearsal (my-homelab,
+`docs/morpheus/hermes.md`). Tool
 versions (`HIMALAYA_*`, `MCP_GRAFANA_*`) are bumped by PR with the asset's sha256.
 
 Run the smoke test locally: `docker build -t hermes-image:test . && ci/smoke.sh hermes-image:test`.

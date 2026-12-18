@@ -19,6 +19,19 @@
       "platformAutomerge": true
     },
     {
+      "description": "A major Hermes release is never automerged: the owner upgrades by hand after a rehearsal on a copy of the volume (v1.0 broke voice notes and alert retries with a green smoke test).",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "nousresearch/hermes-agent"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Go toolchain of the morning-brief build stage: tag and digest bumps in one PR, reviewed by the owner (no automerge).",
       "matchDatasources": [
         "docker"

@@ -219,7 +219,11 @@ class MainTest(unittest.TestCase):
             client_cls.return_value.chat.completions.create.side_effect = Exception("x")
             self.call_main()
         kwargs = client_cls.call_args.kwargs
-        self.assertEqual((kwargs["api_key"], kwargs["base_url"]), ("sk-secret123", "https://api.deepseek.com"))
+        self.assertEqual((kwargs["api_key"], kwargs["base_url"]), ("sk-secret123", "https://api.mistral.ai/v1"))
+        self.assertEqual(client_cls.return_value.chat.completions.create.call_args.kwargs["model"], "mistral-5-nano")
+
+    def test_default_key_file(self):
+        self.assertEqual(tech_radar.DEFAULT_KEY_FILE, "/run/secrets/mistral_key")  # my-homelab mounts it there
 
     def test_main_missing_key_file(self):
         self.env["TECH_RADAR_KEY_FILE"] = str(self.tmp / "absent")

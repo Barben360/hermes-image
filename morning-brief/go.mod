@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/coder/websocket v1.8.17
-	github.com/emersion/go-imap/v2 v2.0.0-beta.9
+	github.com/emersion/go-imap/v2 v2.0.0-beta.10
 	gopkg.in/yaml.v3 v3.0.1
 )
 

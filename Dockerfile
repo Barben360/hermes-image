@@ -12,7 +12,7 @@ FROM nousresearch/hermes-agent:${HERMES_VERSION}@sha256:469f3f9bdd6f7c38d315b791
 # morning-brief (skills/morning-brief): the morning brief's data collector,
 # Go, vendored (no download at build). gofmt, vet and the tests run here, so a
 # red test fails the build and CI "image".
-FROM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS morning-brief
+FROM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS morning-brief
 ENV GOFLAGS=-mod=vendor GOTOOLCHAIN=local CGO_ENABLED=0
 WORKDIR /src
 COPY morning-brief/ ./

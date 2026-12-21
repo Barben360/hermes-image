@@ -1,6 +1,6 @@
 ---
 name: github-pr
-description: "Open an issue or a PR on any of the owner's GitHub repositories (Barben360/*)."
+description: "Issues and PRs on any of the owner's GitHub repos."
 ---
 
 # Issues and PRs on the owner's repositories

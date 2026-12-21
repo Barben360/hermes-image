@@ -5,7 +5,8 @@ https://github.com/Barben360/my-homelab): upstream `nousresearch/hermes-agent`
 (stable releases only, `-desktop` variant: TigerVNC + Xfce for Bot Screen, where the owner
 takes over Hermes's browser to sign in) plus:
 
-- `gh` (GitHub CLI), logged in with the owner's fine-grained token from
+- `gh` (GitHub CLI), logged in with the owner's fine-grained token (every `Barben360`
+  repository: Contents, Issues, Pull requests write; rules in skill `github-pr`) from
   `/run/secrets/github_token` + `/run/secrets/github_login` at every start
   (`rootfs/etc/cont-init.d/50-homelab-credentials`); git uses it as credential helper,
   and commits as `Hermes <hermes@bbarrois.tech>`, SSH-signed with a key kept in the volume

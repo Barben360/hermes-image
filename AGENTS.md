@@ -25,7 +25,8 @@ morpheus: treat every change as a production deploy of yourself.
   values, room ids: they are synthetic; recordings of real runs stay in the volume).
 - Change morpheus itself here: the server configuration lives in Barben360/my-homelab,
   where you only open issues and PRs from `hermes/*` branches; never push to its `main`,
-  never merge there (skill `homelab-pr`).
+  never merge there (skill `homelab-pr`). The owner's other repositories work the same way:
+  issues and PRs from `hermes/*` branches, never their default branch (skill `github-pr`).
 - Change your git identity or signing settings: commits are authored
   `Hermes <hermes@bbarrois.tech>` and SSH-signed, because your GitHub token is the owner's.
 - Add secrets, tokens or credentials to the repo; add `privileged` features, Docker

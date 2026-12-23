@@ -6,8 +6,8 @@
 # Stable upstream releases only (Renovate, renovate.json); every build passes
 # ci/smoke.sh before it is pushed. Add a tool: a layer below + a check in
 # ci/smoke.sh, through a PR (AGENTS.md).
-ARG HERMES_VERSION=v1.0.8-desktop
-FROM nousresearch/hermes-agent:${HERMES_VERSION}@sha256:5b209dabce016bec5c3d251b758121cea6e7f91bad7cd6c69b725b51e614a784 AS hermes
+ARG HERMES_VERSION=v1.1.0-desktop
+FROM nousresearch/hermes-agent:${HERMES_VERSION}@sha256:f9bdbec535f652fda08141f23bde89b8c862566dbed307deadf4570035f47de9 AS hermes
 
 # morning-brief (skills/morning-brief): the morning brief's data collector,
 # Go, vendored (no download at build). gofmt, vet and the tests run here, so a
